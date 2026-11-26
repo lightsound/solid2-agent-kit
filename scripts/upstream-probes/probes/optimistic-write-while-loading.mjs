@@ -2,6 +2,9 @@ export const claim =
   'Since 2.0.0, an optimistic write against a source that has answered before but is loading a new answer (an input changed) warns `[OPTIMISTIC_WRITE_WHILE_LOADING]` once per source in the dev build; the guess is still made, composed on the previous answer, and the new answer replaces it when it lands. The prod build does not check.';
 export const packages = ['solid-js', '@solidjs/signals'];
 
+// The source latency (200 ms) is deliberately wide: the "during" read races
+// the reload, and a 40 ms window made this probe report a false change when
+// the machine was under load (verified 2026-11-27: 3/3 reproduce when idle).
 const script = `import { action, createOptimisticStore, createSignal, createRoot, flush } from "solid-js";
 const tick = (ms) => new Promise((r) => setTimeout(r, ms));
 let setQ, write, read;
@@ -10,17 +13,17 @@ createRoot(() => {
   setQ = sq;
   const [store, setStore] = createOptimisticStore(() => {
     const current = q();
-    return new Promise((res) => setTimeout(() => res({ q: current, x: 0 }), 40));
+    return new Promise((res) => setTimeout(() => res({ q: current, x: 0 }), 200));
   });
   read = () => ({ q: store.q, x: store.x });
   write = action(function* () { setStore((d) => { d.x = 99; }); yield tick(5); });
 });
-flush(); await tick(60); flush();
+flush(); await tick(300); flush();
 const first = read();
 setQ(2); flush();
 write(); flush(); await tick(10); flush();
 const during = read();
-await tick(60); flush();
+await tick(300); flush();
 const second = read();
 console.log(JSON.stringify({ first, during, second }));`;
 

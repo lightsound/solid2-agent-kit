@@ -197,6 +197,13 @@ set of ids as `Record<string, true>` (`draft.selected[id] = true` /
 `delete draft.selected[id]`, both tracked) or an array, or assign a new instance
 (`draft.tags = new Set([...draft.tags, tag])`) so the property itself changes.
 
+To keep a value out of proxying entirely, `markRaw(value)` from `solid-js`
+(since 2.0.3): every store serves a marked value as-is, and `markRaw(SomeClass)`
+keeps every instance of that class and its subclasses raw — the form for an
+external class instance a store must hold by reference rather than wrap. It
+returns the value it was given, so it can wrap an initializer inline.
+<!-- upstream:mark-raw-store -->
+
 **External collections enter stores through reconciliation, never wholesale assignment.**
 `draft.todos = serverTodos` renders correctly but replaces every object identity — all
 subscribers under the path re-run and row identity is lost. In order of preference:
@@ -1216,7 +1223,9 @@ on a pending resource. `onSettled` is also a **single** fire (untracked): it is 
 `onMount` that re-runs, and it is not an effect. Run tests in dev mode first — Solid 2 emits diagnostics for top-level reactive reads,
 writes from owned scopes, and async reads outside `<Loading>`. Fix them; don't suppress.
 A read at component-body top level reports `[STRICT_READ_UNTRACKED]` naming the
-component — move the read into JSX, a memo, or an effect compute.
+component — move the read into JSX, a memo, or an effect compute. Do not silence
+the report by wrapping the read in `untrack()`: that keeps the frozen snapshot.
+Move the read to where its value is used.
 
 Component tests use `@solidjs/testing-library@next` (1.x; npm `latest` is the Solid 1
 0.8 line). Pass a **function** to `render` so
@@ -2241,7 +2250,7 @@ import { Title, Link, Meta } from '@solidjs/meta';
 <Meta name="description" content="..." />
 ```
 
-Solid Meta 1.x has **no provider**. Render tags anywhere; later wins, unmount
+Solid Meta 2.x has **no provider**. Render tags anywhere; later wins, unmount
 restores. `useHead` from `@solidjs/web` is the lower-level registry — prefer
 `<Title>` / `<Meta>` / `<Script>` (JSON-LD) for application metadata. Several
 tags that should swap as one unit belong in `<Head>`. A static `<title>`
