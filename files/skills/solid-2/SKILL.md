@@ -1259,6 +1259,12 @@ non-interactive — so it is a test-tooling marker, never a branch for what the 
 (`isHydrating()` / `onSettled` own that). Outside hydration it runs in the next microtask.
 <!-- upstream:hydration-end-experimental -->
 
+### Iterating on tests (Vitest 5.1+)
+
+- While iterating, run only what the change can affect: `vitest run --since-last-run` re-runs the tests whose recorded dependencies changed since the last run. It is **experimental**, and it only knows dependencies a previous run recorded — a test for a file that was not loaded then (a new test file included) can be missed, and stale timestamps can mislead it.
+- After fixing a failure, re-run just the failures with `vitest run --last-failed` (new in Vitest 5.1; not experimental). It exits with code 1 when no tests failed on the last run — read that as "nothing to re-run", not as a new failure.
+- Neither flag is a gate. Before finishing, run the whole suite once with a plain `vitest run`.
+
 `jsxImportSource` for tests and app code is `"@solidjs/web"`, not `"solid-js"`.
 Vite plugin is `@solidjs/vite-plugin`, not `vite-plugin-solid`.
 
