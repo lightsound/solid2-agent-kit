@@ -408,7 +408,7 @@ export const CHECKS = [
   {
     id: 'meta-provider',
     pattern: /<MetaProvider\b/g,
-    message: 'Solid Meta 1.x has no provider. Render <Title>/<Meta>/<Link> from "@solidjs/meta" anywhere.',
+    message: 'Solid Meta 2.x has no provider. Render <Title>/<Meta>/<Link> from "@solidjs/meta" anywhere.',
   },
   {
     id: 'solidstart-import',

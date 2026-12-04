@@ -10,8 +10,11 @@
 // `next` is 3.0.0-next.35, behind its 3.0.1 `latest`;
 // @solidjs/testing-library's `latest` is still the 0.8 line while
 // 1.0.0-rc.2 sits on `next`; the core packages' `next` still points at
-// 2.0.0-rc.23, behind their 2.0.1 `latest`), so a bare install can resolve
-// a release older than the baseline.
+// 2.0.0-rc.23, behind their 2.0.4 `latest`; the compilers' `next` is also
+// 2.0.0-rc.23, but their `latest` stops at 2.0.3;
+// and @solidjs/router's `next` still points at 2.0.0-next.44, behind its
+// 2.0.1 `latest`), so a bare install can resolve a release older than the
+// baseline.
 //
 // The JSX compilers (@solidjs/compiler, native and the default;
 // @solidjs/babel-plugin under `compiler: "babel"`) are listed because compiled
@@ -21,13 +24,13 @@
 // pulls them in — so doctor also checks an undeclared install of any package
 // here, which is where a lockfile holds an older compiler.
 export const BASELINE = {
-  'solid-js': { line: 2, baseline: '2.0.1' },
-  '@solidjs/web': { line: 2, baseline: '2.0.1' },
-  '@solidjs/signals': { line: 2, baseline: '2.0.1' },
-  '@solidjs/diagnostics': { line: 2, baseline: '2.0.1' },
-  '@solidjs/compiler': { line: 2, baseline: '2.0.1' },
-  '@solidjs/babel-plugin': { line: 2, baseline: '2.0.1' },
-  '@solidjs/router': { line: 2, baseline: '2.0.0' },
+  'solid-js': { line: 2, baseline: '2.0.4' },
+  '@solidjs/web': { line: 2, baseline: '2.0.4' },
+  '@solidjs/signals': { line: 2, baseline: '2.0.4' },
+  '@solidjs/diagnostics': { line: 2, baseline: '2.0.4' },
+  '@solidjs/compiler': { line: 2, baseline: '2.0.3' },
+  '@solidjs/babel-plugin': { line: 2, baseline: '2.0.3' },
+  '@solidjs/router': { line: 2, baseline: '2.0.1' },
   '@solidjs/vite-plugin': { line: 3, baseline: '3.0.1' },
   '@solidjs/testing-library': { line: 1, baseline: '1.0.0-rc.2' },
 };

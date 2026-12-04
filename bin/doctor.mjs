@@ -25,13 +25,15 @@ export const BANNED_DEPS = {
 };
 
 // Packages whose Solid 1.x line a project can still be holding: for
-// @solidjs/meta (0.29) and @solidjs/testing-library (0.8) npm `latest` is
-// still that line, and the TanStack packages (@tanstack/solid-router 1.x,
-// @tanstack/solid-query 5.x) publish their Solid 2 lines only on `rc`.
-// solid-js and @solidjs/router are here for the opposite reason: since the
-// 2.0.0 release their `latest` is the 2.x line itself, so a 1.x declaration
-// (1.9 / 1.0) is a pre-2.0 project that never moved — flag it and name the
-// plain install, not a dist-tag (`next` still points at a 2.0.0 prerelease).
+// @solidjs/testing-library (0.8) npm `latest` is still that line, and the
+// TanStack packages (@tanstack/solid-router 1.x, @tanstack/solid-query 5.x)
+// publish their Solid 2 lines only on `rc`.
+// solid-js, @solidjs/router and @solidjs/meta are here for the opposite
+// reason: since their 2.0.0 releases their `latest` is the 2.x line itself,
+// so a 1.x declaration is a pre-2.0 project that never moved — flag it and
+// name the plain install, not a dist-tag (`next` still points at a 2.0.0
+// prerelease; for @solidjs/meta it points at the 1.x prerelease line,
+// 1.0.0-next.2, behind its 2.0.0 `latest`).
 const SOLID2_LINE_PACKAGES = [
   { name: 'solid-js', id: 'solid-js-version', solid1: /^[\s^~=v]*[01](?:\.|$)/, fix: 'Install solid-js@^2.' },
   {
@@ -43,8 +45,8 @@ const SOLID2_LINE_PACKAGES = [
   {
     name: '@solidjs/meta',
     id: 'meta-version',
-    solid1: /^[\s^~=v]*0(?:\.|$)/,
-    fix: 'Meta 0.x is built for Solid 1 (<MetaProvider> required); install @solidjs/meta@next (1.x).',
+    solid1: /^[\s^~=v]*[01](?:\.|$)/,
+    fix: 'Meta 0.x is built for Solid 1 (<MetaProvider> required) and the 1.x line was a prerelease; install @solidjs/meta@^2.',
   },
   {
     name: '@tanstack/solid-router',

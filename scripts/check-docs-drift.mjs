@@ -56,6 +56,7 @@ const REQUIRED_APIS = [
   'omit',
   'snapshot',
   'deep',
+  'markRaw',
   // context / rendering
   'useContext',
   'useHead',
