@@ -10,7 +10,8 @@
 // `next` is 3.0.0-next.35, behind its 3.0.1 `latest`;
 // @solidjs/testing-library's `latest` is still the 0.8 line while
 // 1.0.0-rc.2 sits on `next`; the core packages' `next` still points at
-// 2.0.0-rc.23, behind their 2.0.4 `latest` — the compilers stop at 2.0.3 —
+// 2.0.0-rc.23, behind their 2.0.4 `latest`; the compilers' `next` is also
+// 2.0.0-rc.23, but their `latest` stops at 2.0.3;
 // and @solidjs/router's `next` still points at 2.0.0-next.44, behind its
 // 2.0.1 `latest`), so a bare install can resolve a release older than the
 // baseline.

@@ -211,6 +211,7 @@ for (const { name, id, bad, good } of [
     id: 'meta-version',
     bad: [
       ['^0.29.4', undefined, 'declared ^0.29.4'],
+      ['^1.0.0', undefined, 'declared ^1.0.0'],
       ['next', '1.0.0-next.2', 'installed from `next` (1.0.0-next.2, the 1.x prerelease)'],
       ['^1.0.0-next.2', undefined, 'declared ^1.0.0-next.2 (the 1.x prerelease)'],
     ],

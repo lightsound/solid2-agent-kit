@@ -198,8 +198,8 @@ set of ids as `Record<string, true>` (`draft.selected[id] = true` /
 (`draft.tags = new Set([...draft.tags, tag])`) so the property itself changes.
 
 To keep a value out of proxying entirely, `markRaw(value)` from `solid-js`
-(since 2.0.3): every store serves a marked value as-is, and `markRaw(SomeClass)`
-keeps every instance of that class and its subclasses raw — the form for an
+(since 2.0.3): a store serves a marked value as-is, and `markRaw(SomeClass)`
+keeps instances of that class and its subclasses raw — the form for an
 external class instance a store must hold by reference rather than wrap. It
 returns the value it was given, so it can wrap an initializer inline.
 <!-- upstream:mark-raw-store -->

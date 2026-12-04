@@ -119,8 +119,8 @@ Claude Code) for full patterns, decision tables, and official documentation URLs
    `Map`, `Set`, and `Date` are stored as-is, not proxied: `draft.selected.add(id)`
    changes the object but notifies nobody. Model sets as `Record<id, true>` (or an
    array), or assign a new instance in the setter (`draft.tags = new Set([...draft.tags, t])`).
-   A value — or a whole class — that no store may proxy is marked with
-   `markRaw(...)` from `solid-js`, and every store then serves it as-is.
+   A value — or a whole class — that a store must not proxy is marked with
+   `markRaw(...)` from `solid-js`, and the store then serves it as-is.
    <!-- upstream:mark-raw-store -->
    The setter callback is a **synchronous** transaction: `setStore(async (draft) => …)`
    throws `[ASYNC_STORE_SETTER]` in dev (writes after the first `await` were silently

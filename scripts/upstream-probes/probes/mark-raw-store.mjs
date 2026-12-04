@@ -1,5 +1,5 @@
 export const claim =
-  'Since 2.0.3, `markRaw` from `solid-js` keeps a value out of store wrapping: a marked object is served by every store as-is (the identical reference, never a proxy), `markRaw(SomeClass)` keeps every instance of the class and its subclasses raw — including instances created before the class was marked — and `markRaw` returns the value it was given. An unmarked plain object in the same store is proxied (a different reference).';
+  'Since 2.0.3, `markRaw` from `solid-js` keeps a value out of store wrapping: a store serves a marked object as-is (the identical reference, never a proxy), `markRaw(SomeClass)` keeps instances of the class and its subclasses raw — including instances created before the class was marked — and `markRaw` returns the value it was given. An unmarked plain object in the same store is proxied (a different reference).';
 export const packages = ['solid-js', '@solidjs/signals'];
 
 export async function probe(h) {
