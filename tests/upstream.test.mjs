@@ -56,7 +56,11 @@ for (const name of Object.keys(WATCHED)) {
     failures.push(`${name}: baseline ${WATCHED[name].baseline} is not on line ${WATCHED[name].line}`);
   }
 }
-if (newestOnLine({ latest: '1.9.15' }, 2) !== null) failures.push('newestOnLine must return null when no tag is on the line');
+if (compareVersions('2.0.4+build.1', '2.0.4') !== 0) failures.push('build metadata must not affect precedence: 2.0.4+build.1 vs 2.0.4');
+if (!(compareVersions('2.0.0-rc.10+abc', '2.0.0-rc.9') > 0)) failures.push('2.0.0-rc.10+abc must be greater than 2.0.0-rc.9');
+if (parseVersion('2.0.4+build.1').core.join('.') !== '2.0.4') failures.push('parseVersion must ignore build metadata in core');
+
+if (newestOnLine({ latest: '1.9.15' }, 2) !== null)failures.push('newestOnLine must return null when no tag is on the line');
 
 if (failures.length > 0) {
   console.error(`upstream — ${failures.length} failure(s):\n  - ${failures.join('\n  - ')}`);
