@@ -272,10 +272,9 @@ const usage = runKit();
 if (usage.status !== 0 || !usage.stdout.startsWith(`solid2-agent-kit v${pkgVersion}\n`)) {
   fail(`expected \`solid2-kit\` with no command to exit 0 and print "solid2-agent-kit v${pkgVersion}" first`, usage);
 }
+const listed = [...usage.stdout.matchAll(/^\s*solid2-kit (\S+)/gm)].map((m) => m[1]);
 for (const cmd of ['init', 'sync', 'check', 'doctor', 'hook']) {
-  if (!new RegExp(`^  solid2-kit ${cmd}\\b`, 'm').test(usage.stdout)) {
-    fail(`expected the usage text to list \`solid2-kit ${cmd}\``, usage);
-  }
+  if (!listed.includes(cmd)) fail(`expected the usage text to list \`solid2-kit ${cmd}\``, usage);
 }
 const unknown = runKit('nope');
 if (unknown.status !== 2 || unknown.stdout !== usage.stdout) {
