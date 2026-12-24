@@ -39,7 +39,7 @@ const found = new Set([...bad.stderr.matchAll(/\[([a-z0-9-]+)\]/g)].map((match) 
 const expected = [
   'dep-react',
   'dep-vite-plugin-solid',
-  'dep-eslint-plugin-solid',
+  'eslint-plugin-solid-version',
   'solid-js-version',
   'router-version',
   'meta-version',
@@ -70,7 +70,7 @@ const synced = mkdtempSync(join(tmpdir(), 'solid2-kit-doctor-'));
 process.on('exit', () => rmSync(synced, { recursive: true, force: true }));
 writeFileSync(
   join(synced, 'package.json'),
-  JSON.stringify({ name: 'consumer', devDependencies: { 'solid-js': '^2.0.4' } }, null, 2),
+  JSON.stringify({ name: 'consumer', devDependencies: { 'solid-js': '^2.0.6' } }, null, 2),
 );
 const sync = spawnSync(process.execPath, [kit, 'sync', '--no-hooks', '--target', synced], {
   encoding: 'utf8',
@@ -174,8 +174,8 @@ for (const { name, id, bad, good } of [
       ['~1', undefined, 'declared ~1'],
     ],
     good: [
-      ['rc', '2.0.0-rc.8', 'installed from `rc`'],
-      ['^2.0.0-rc.8', undefined, 'declared ^2.0.0-rc.8'],
+      ['rc', '2.0.0-rc.12', 'installed from `rc`'],
+      ['^2.0.0-rc.12', undefined, 'declared ^2.0.0-rc.12'],
     ],
   },
   {
@@ -187,8 +187,8 @@ for (const { name, id, bad, good } of [
       ['^4', undefined, 'declared ^4'],
     ],
     good: [
-      ['rc', '6.0.0-rc.4', 'installed from `rc`'],
-      ['^6.0.0-rc.4', undefined, 'declared ^6.0.0-rc.4'],
+      ['rc', '6.0.0-rc.7', 'installed from `rc`'],
+      ['^6.0.0-rc.7', undefined, 'declared ^6.0.0-rc.7'],
     ],
   },
   {
@@ -221,8 +221,8 @@ for (const { name, id, bad, good } of [
     ],
   },
   // Solid 2 prereleases older than the kit's baseline (bin/baseline.mjs):
-  // the whole rc line (rc.0–rc.23), 2.0.0 and 2.0.1 (the previous baseline)
-  // are below the 2.0.4 floor now, and @solidjs/vite-plugin's whole next line
+  // the whole rc line (rc.0–rc.23), 2.0.0, 2.0.1 and 2.0.4 (the previous
+  // baseline) are below the 2.0.6 floor now, and @solidjs/vite-plugin's whole next line
   // (through next.57, the previous baseline) is below its 3.0.1 floor; its
   // `next` tag (3.0.0-next.35) trails its `latest`. The stable releases on
   // `latest` must pass.
@@ -246,13 +246,16 @@ for (const { name, id, bad, good } of [
         ['next', '2.0.0-rc.23', 'installed from `next` (2.0.0-rc.23, the last prerelease)'],
         ['latest', '2.0.0', 'installed from `latest` (2.0.0)'],
         ['^2.0.0', undefined, 'declared ^2.0.0'],
-        ['latest', '2.0.1', 'installed from `latest` (2.0.1, the previous baseline)'],
-        ['^2.0.1', undefined, 'declared ^2.0.1 (the previous baseline)'],
+        ['latest', '2.0.1', 'installed from `latest` (2.0.1)'],
+        ['^2.0.1', undefined, 'declared ^2.0.1'],
+        ['latest', '2.0.4', 'installed from `latest` (2.0.4, the previous baseline)'],
+        ['^2.0.4', undefined, 'declared ^2.0.4 (the previous baseline)'],
+        ['^2.0.5', undefined, 'declared ^2.0.5'],
       ],
       good: [
-        ['latest', '2.0.4', 'installed from `latest` (the stable)'],
-        ['^2.0.4', undefined, 'declared ^2.0.4'],
-        ['latest', '2.0.4+build.1', 'installed 2.0.4 with build metadata'],
+        ['latest', '2.0.6', 'installed from `latest` (the stable)'],
+        ['^2.0.6', undefined, 'declared ^2.0.6'],
+        ['latest', '2.0.6+build.1', 'installed 2.0.6 with build metadata'],
         ['*', undefined, 'declared * but not installed yet'],
       ],
     };
@@ -291,12 +294,14 @@ for (const { name, id, bad, good } of [
       ['next', '2.0.0-beta.30', 'installed 2.0.0-beta.30'],
       ['latest', '2.0.0', 'installed from `latest` (2.0.0)'],
       ['^2.0.0', undefined, 'declared ^2.0.0'],
-      ['latest', '2.0.1', 'installed from `latest` (2.0.1, the previous baseline)'],
-      ['^2.0.1', undefined, 'declared ^2.0.1 (the previous baseline)'],
+      ['latest', '2.0.1', 'installed from `latest` (2.0.1)'],
+      ['^2.0.1', undefined, 'declared ^2.0.1'],
+      ['latest', '2.0.4', 'installed from `latest` (2.0.4, the previous baseline)'],
+      ['^2.0.4', undefined, 'declared ^2.0.4 (the previous baseline)'],
     ],
     good: [
-      ['latest', '2.0.4', 'installed from `latest` (the stable)'],
-      ['^2.0.4', undefined, 'declared ^2.0.4'],
+      ['latest', '2.0.6', 'installed from `latest` (the stable)'],
+      ['^2.0.6', undefined, 'declared ^2.0.6'],
     ],
   },
   {
@@ -317,6 +322,24 @@ for (const { name, id, bad, good } of [
       ['^2.0.1', undefined, 'declared ^2.0.1'],
     ],
   },
+  // eslint-plugin-solid is floored, not banned: the Solid 1.x-era releases
+  // below the verified 0.20.1 baseline fail; a current one passes (doctor
+  // does not require adopting it at all).
+  {
+    name: 'eslint-plugin-solid',
+    id: 'eslint-plugin-solid-version',
+    bad: [
+      ['^0.14.5', undefined, 'declared ^0.14.5 (Solid 1.x era)'],
+      ['~0.19.0', undefined, 'declared ~0.19.0'],
+      ['^0.20.0', undefined, 'declared ^0.20.0 (below the verified baseline)'],
+      ['latest', '0.14.5', 'installed 0.14.5'],
+    ],
+    good: [
+      ['~0.20.1', undefined, 'declared ~0.20.1'],
+      ['^0.20.1', undefined, 'declared ^0.20.1'],
+      ['latest', '0.20.1', 'installed from `latest` (0.20.1)'],
+    ],
+  },
 ]) {
   for (const [range, installed, label] of bad) {
     const result = lineRun(name, range, installed);
@@ -333,18 +356,18 @@ for (const { name, id, bad, good } of [
 // The stale-baseline message names the package, what resolved, and the range to install.
 const staleWeb = lineRun('@solidjs/web', 'latest', '2.0.0-rc.0');
 if (
-  !staleWeb.stderr.includes('[web-version] node_modules has @solidjs/web 2.0.0-rc.0 (package.json: "latest") — older than 2.0.4') ||
-  !staleWeb.stderr.includes('Install @solidjs/web@^2.0.4.')
+  !staleWeb.stderr.includes('[web-version] node_modules has @solidjs/web 2.0.0-rc.0 (package.json: "latest") — older than 2.0.6') ||
+  !staleWeb.stderr.includes('Install @solidjs/web@^2.0.6.')
 ) {
   fail('expected the web-version finding to name the resolved rc and the baseline range to install', staleWeb);
 }
 const lowFloorWeb = lineRun('@solidjs/web', '^2.0.0-rc.0', '2.0.0-rc.16');
-if (!lowFloorWeb.stderr.includes('[web-version] package.json pins @solidjs/web "^2.0.0-rc.0" — allows releases older than 2.0.4')) {
+if (!lowFloorWeb.stderr.includes('[web-version] package.json pins @solidjs/web "^2.0.0-rc.0" — allows releases older than 2.0.6')) {
   fail('expected a declared range below the baseline to be reported as allowing older releases', lowFloorWeb);
 }
 
 // The JSX compilers come in through @solidjs/vite-plugin, undeclared; a
-// lockfile can hold one below the baseline. Their own `latest` (2.0.3) and
+// lockfile can hold one below the baseline. Their own `latest` (2.0.5) and
 // another major's copy are judged only when they are what node_modules has.
 const transitive = mkdtempSync(join(tmpdir(), 'solid2-kit-doctor-transitive-'));
 process.on('exit', () => rmSync(transitive, { recursive: true, force: true }));
@@ -362,18 +385,18 @@ for (const [name, id] of [
   ['@solidjs/compiler', 'compiler-version'],
   ['@solidjs/babel-plugin', 'babel-plugin-version'],
 ]) {
-  for (const oldVersion of ['2.0.0-rc.16', '2.0.0-rc.21', '2.0.0', '2.0.1']) {
+  for (const oldVersion of ['2.0.0-rc.16', '2.0.0-rc.21', '2.0.0', '2.0.1', '2.0.3']) {
     const old = transitiveRun(name, oldVersion);
     if (
       old.status === 0 ||
-      !old.stderr.includes(`[${id}] node_modules has ${name} ${oldVersion} (not in package.json) — older than 2.0.3`) ||
+      !old.stderr.includes(`[${id}] node_modules has ${name} ${oldVersion} (not in package.json) — older than 2.0.5`) ||
       !old.stderr.includes(`npm update ${name}`)
     ) {
       fail(`expected an undeclared ${name} ${oldVersion} to fail doctor with ${id} and name the update`, old);
     }
   }
   for (const [installed, label] of [
-    ['2.0.3', 'at the baseline (the stable)'],
+    ['2.0.5', 'at the baseline (the stable)'],
     ['1.9.0', 'on another major'],
   ]) {
     const result = transitiveRun(name, installed);
@@ -393,4 +416,70 @@ for (const id of ['solid-js-version', 'router-version', 'meta-version']) {
   if (!bareMajorRun.stderr.includes(`[${id}]`)) fail(`expected a bare-major range to be reported as ${id}`, bareMajorRun);
 }
 
-console.log(`doctor fixtures — OK (clean passed; bad reported ${expected.join(', ')}; freshly synced guidance not flagged stale; stale version still caught; router 1.0.0 install and last prerelease caught, the stable passed; TanStack Router 1.x / TanStack Query 5.x / Testing Library 0.x declared or installed caught, rc/next lines passed; Meta 0.x and the 1.x prerelease caught, the 2.0.0 stable passed; Solid 2 prereleases, 2.0.0 and 2.0.1 (the previous baseline) older than the baseline (web/signals/diagnostics, vite-plugin) caught, the 2.0.4 stable passed; undeclared JSX compilers below the baseline caught, at/above it or on another major passed; bare-major 1.x ranges caught)`);
+// Lint config wiring: a current eslint-plugin-solid passes only with Solid 2
+// semantics — the v2 / v2-strict preset (subpath or configs.*) or
+// settings.solid.version: 2 with individual rules (the Oxlint JS-plugin
+// shape). The recommended/typescript presets are Solid 1.x semantics.
+const lintScratch = mkdtempSync(join(tmpdir(), 'solid2-kit-doctor-lint-'));
+process.on('exit', () => rmSync(lintScratch, { recursive: true, force: true }));
+writeFileSync(
+  join(lintScratch, 'package.json'),
+  JSON.stringify(
+    { name: 'consumer', dependencies: { 'solid-js': '^2.0.6' }, devDependencies: { 'eslint-plugin-solid': '~0.20.1' } },
+    null,
+    2,
+  ),
+);
+const lintRun = (files) => {
+  for (const name of ['eslint.config.mjs', '.oxlintrc.json']) rmSync(join(lintScratch, name), { force: true });
+  for (const [name, content] of Object.entries(files)) writeFileSync(join(lintScratch, name), content);
+  return runDoctor(lintScratch);
+};
+for (const [label, files] of [
+  ['v2 preset', { 'eslint.config.mjs': "import solid from 'eslint-plugin-solid/configs/v2';\nexport default [solid];\n" }],
+  ['v2-strict preset', { 'eslint.config.mjs': "import solid from 'eslint-plugin-solid/configs/v2-strict';\nexport default [solid];\n" }],
+  ['configs.v2', { 'eslint.config.mjs': "import solid from 'eslint-plugin-solid';\nexport default [solid.configs.v2];\n" }],
+  ['configs["v2-strict"]', { 'eslint.config.mjs': 'import solid from "eslint-plugin-solid";\nexport default [solid.configs["v2-strict"]];\n' }],
+  [
+    'individual rules with settings version 2',
+    {
+      'eslint.config.mjs':
+        "import solid from 'eslint-plugin-solid';\nexport default [{ plugins: { solid }, settings: { solid: { version: 2 } }, rules: { 'solid/reactivity': 'error' } }];\n",
+    },
+  ],
+  [
+    'oxlint jsPlugins with settings version 2',
+    { '.oxlintrc.json': JSON.stringify({ jsPlugins: ['eslint-plugin-solid'], settings: { solid: { version: 2 } }, rules: { 'solid/reactivity': 'error' } }) },
+  ],
+  ['no lint config at all', {}],
+]) {
+  const result = lintRun(files);
+  if (result.status !== 0) fail(`expected eslint-plugin-solid wired as ${label} to pass doctor`, result);
+}
+for (const [label, files] of [
+  ['recommended preset', { 'eslint.config.mjs': "import solid from 'eslint-plugin-solid/configs/recommended';\nexport default [solid];\n" }],
+  ['typescript preset', { 'eslint.config.mjs': "import solid from 'eslint-plugin-solid/configs/typescript';\nexport default [solid];\n" }],
+  [
+    'individual rules without a version setting',
+    {
+      'eslint.config.mjs':
+        "import solid from 'eslint-plugin-solid';\nexport default [{ plugins: { solid }, rules: { 'solid/reactivity': 'error' } }];\n",
+    },
+  ],
+  [
+    'oxlint jsPlugins without settings',
+    { '.oxlintrc.json': JSON.stringify({ jsPlugins: ['eslint-plugin-solid'], rules: { 'solid/reactivity': 'error' } }) },
+  ],
+]) {
+  const result = lintRun(files);
+  if (result.status === 0 || !result.stderr.includes('[eslint-plugin-solid]')) {
+    fail(`expected eslint-plugin-solid wired as ${label} to fail doctor with eslint-plugin-solid`, result);
+  }
+}
+// The old-version remedy pins the minor (pre-1.0) and names the v2 config.
+const oldLint = lineRun('eslint-plugin-solid', '^0.14.5', undefined);
+if (!oldLint.stderr.includes('Install eslint-plugin-solid@~0.20.1') || !oldLint.stderr.includes('configs/v2')) {
+  fail('expected the eslint-plugin-solid-version finding to name ~0.20.1 and configs/v2', oldLint);
+}
+
+console.log(`doctor fixtures — OK (clean passed; bad reported ${expected.join(', ')}; freshly synced guidance not flagged stale; stale version still caught; router 1.0.0 install and last prerelease caught, the stable passed; TanStack Router 1.x / TanStack Query 5.x / Testing Library 0.x declared or installed caught, rc/next lines passed; Meta 0.x and the 1.x prerelease caught, the 2.0.0 stable passed; Solid 2 prereleases, 2.0.0, 2.0.1 and 2.0.4 (the previous baseline) older than the baseline (web/signals/diagnostics, vite-plugin) caught, the 2.0.6 stable passed; eslint-plugin-solid below 0.20.1 caught, ~0.20.1 passed, v2/v2-strict/settings-2 lint configs passed and recommended/typescript/oxlint-without-settings caught; undeclared JSX compilers below the baseline caught, at/above it or on another major passed; bare-major 1.x ranges caught)`);

@@ -108,7 +108,9 @@ function collectCommandPaths(command, cwd, found = new Set()) {
 //     AGENTS.md / CLAUDE.md managed blocks,
 //   - shell rewrites of those files (sed/rm/redirects — uninspectable),
 //   - installing dependencies doctor would flag anyway (react,
-//     vite-plugin-solid, eslint-plugin-solid, SolidStart, ...).
+//     vite-plugin-solid, SolidStart, ...; eslint-plugin-solid is not
+//     banned since its Solid 2.0 support — doctor floors its version and
+//     checks its config wiring instead).
 // Everything else is allowed; this gate never inspects file *content* being
 // written (that is the post-edit hook's job).
 
