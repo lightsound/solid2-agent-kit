@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { BASELINE, compareVersions } from './baseline.mjs';
+import { stripComments } from './check.mjs';
 import { VERSION, flagValue } from './context.mjs';
 
 // Project-config gate: `check` covers TSX sources, `doctor` covers the wiring
@@ -110,6 +111,9 @@ function transitiveProblem(name, installed) {
     return null;
   }
   if (compareVersions(installed, baseline) >= 0) return null;
+  if (name === 'eslint-plugin-solid') {
+    return `older than ${baseline}, the release this kit verifies for Solid 2.0 (the v2 / v2-strict configs, settings.solid.version: 2); the Solid 1.x-era analyzer misreads Solid 2 idioms. It is not in package.json, so a dependency installed it and the lockfile holds the old version: declare eslint-plugin-solid@~${baseline} directly (pre-1.0: pin the minor) or update the dependency that pulls it in, and wire configs/v2.`;
+  }
   return `older than ${baseline}, the release this kit's guidance is verified against. It is not in package.json, so a dependency installed it and the lockfile holds the old version: update it (\`npm update ${name}\`, \`pnpm update ${name}\`, or reinstall without the lockfile entry).`;
 }
 
@@ -123,12 +127,19 @@ function installedVersion(target, name) {
 
 // A lint config counts as Solid 2 wiring when it takes the v2 / v2-strict
 // preset (subpath import or configs.v2 / configs["v2-strict"]) or sets
-// settings.solid.version: 2 for individually enabled rules — the shape
-// Oxlint's JS plugins use, where there is no preset to import. The
-// recommended/typescript presets carry no version setting and stay Solid
-// 1.x semantics even on a current plugin release.
+// settings.solid.version to 2 for individually enabled rules — the shape
+// Oxlint's JS plugins use, where there is no preset to import. The plugin
+// reads the major from a number (2) or a string ("2", "2.0"), and the solid
+// settings object may carry other keys first (moduleSources), so the
+// version key need not come first — but it must sit inside that object, not
+// in a sibling one. The recommended/typescript presets carry no version
+// setting and stay Solid 1.x semantics even on a current plugin release.
+// This is a heuristic regex over comment-stripped config text (see below):
+// a string literal merely mentioning configs.v2, or a `solid: { version: 2 }`
+// object that is not lint settings, can still pass it — the gate catches
+// the common 1.x wiring, it does not evaluate the config.
 const SOLID2_LINT_CONFIG =
-  /eslint-plugin-solid\/configs\/v2(?:-strict)?(?=['"/\s\]]|$)|configs\s*(?:\.\s*v2\b|\[\s*['"]v2(?:-strict)?['"]\s*\])|['"]?solid['"]?\s*:\s*\{\s*['"]?version['"]?\s*:\s*2\b/;
+  /eslint-plugin-solid\/configs\/v2(?:-strict)?(?=['"/\s\]]|$)|configs\s*(?:\.\s*v2\b|\[\s*['"]v2(?:-strict)?['"]\s*\])|['"]?solid['"]?\s*:\s*\{(?:[^{}]|\{[^{}]*\})*?['"]?version['"]?\s*:\s*(?:2(?:\.0+)?(?![\w.])|['"]2(?:\.\d+)*['"])/;
 
 const CONFIG_SOURCE = /\.(?:m|c)?[jt]s$/;
 
@@ -198,7 +209,11 @@ export function doctorFindings(target) {
     }
 
     if (/^(?:\.eslintrc|eslint\.config\.|\.oxlintrc(?:\.jsonc?)?$|oxlint\.config\.)/.test(entry.name)) {
-      const content = readFileSync(path, 'utf8');
+      // Comment-stripped (check.mjs's scanner, strings preserved so the
+      // subpath import still matches): a v2 preset merely mentioned in a
+      // comment ("// TODO: move to configs.v2") is not wiring, and a plugin
+      // named only in a comment is not wired at all.
+      const content = stripComments(readFileSync(path, 'utf8'));
       if (content.includes('eslint-plugin-solid') && !SOLID2_LINT_CONFIG.test(content)) {
         report(
           'eslint-plugin-solid',

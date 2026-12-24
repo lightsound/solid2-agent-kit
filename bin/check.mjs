@@ -14,7 +14,7 @@ export const SOURCE_FILE = /(?<!\.d)\.(?:tsx?|jsx)$/;
 // literals ("use client"). This is a heuristic scanner, not a JS lexer: a
 // regex literal containing escaped slashes or `//` in JSX text can blank the
 // remainder of that one line (false negatives only, never false positives).
-function stripComments(content) {
+export function stripComments(content) {
   let out = '';
   let state = 'code';
   for (let i = 0; i < content.length; i += 1) {

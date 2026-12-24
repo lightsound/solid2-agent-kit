@@ -27,6 +27,8 @@ export { WATCHED };
 export const TOOLING = {
   vite: '^8.4.0',
   typescript: '6.0.3',
+  // Drives @solidjs/babel-plugin (its peer) for the lowerShow probe.
+  '@babel/core': '^7.29.0',
   // A DOM for probes that render through @solidjs/web's client build.
   'happy-dom': '^21.0.4',
 };

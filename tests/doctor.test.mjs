@@ -324,7 +324,9 @@ for (const { name, id, bad, good } of [
   },
   // eslint-plugin-solid is floored, not banned: the Solid 1.x-era releases
   // below the verified 0.20.1 baseline fail; a current one passes (doctor
-  // does not require adopting it at all).
+  // does not require adopting it at all). Doctor checks the floor only, and
+  // ^0.20.1 is the same range as the guidance's ~0.20.1 pre-1.0 (both stop
+  // before 0.21.0), so the caret form passes too.
   {
     name: 'eslint-plugin-solid',
     id: 'eslint-plugin-solid-version',
@@ -404,6 +406,24 @@ for (const [name, id] of [
   }
 }
 
+// An undeclared eslint-plugin-solid below the baseline (pulled in by a
+// dependency, held by the lockfile) gets the eslint-specific remedy —
+// ~0.20.1 and configs/v2 — not the generic update text; at the baseline it
+// passes.
+const transitiveLint = transitiveRun('eslint-plugin-solid', '0.14.5');
+if (
+  transitiveLint.status === 0 ||
+  !transitiveLint.stderr.includes('[eslint-plugin-solid-version] node_modules has eslint-plugin-solid 0.14.5 (not in package.json) — older than 0.20.1') ||
+  !transitiveLint.stderr.includes('eslint-plugin-solid@~0.20.1') ||
+  !transitiveLint.stderr.includes('configs/v2')
+) {
+  fail('expected an undeclared eslint-plugin-solid 0.14.5 to fail doctor naming ~0.20.1 and configs/v2', transitiveLint);
+}
+const transitiveLintCurrent = transitiveRun('eslint-plugin-solid', '0.20.1');
+if (transitiveLintCurrent.status !== 0) {
+  fail('expected an undeclared eslint-plugin-solid 0.20.1 (at the baseline) to pass doctor', transitiveLintCurrent);
+}
+
 // Bare-major ranges ("^1", "~0") name the 1.x line without a minor.
 const bareMajor = mkdtempSync(join(tmpdir(), 'solid2-kit-doctor-major-'));
 process.on('exit', () => rmSync(bareMajor, { recursive: true, force: true }));
@@ -451,6 +471,25 @@ for (const [label, files] of [
     'oxlint jsPlugins with settings version 2',
     { '.oxlintrc.json': JSON.stringify({ jsPlugins: ['eslint-plugin-solid'], settings: { solid: { version: 2 } }, rules: { 'solid/reactivity': 'error' } }) },
   ],
+  // The solid settings object may carry other keys (moduleSources) before
+  // version, and the plugin reads the major from a string version too.
+  [
+    'individual rules with moduleSources before a quoted version "2"',
+    {
+      'eslint.config.mjs':
+        "import solid from 'eslint-plugin-solid';\nexport default [{ plugins: { solid }, settings: { solid: { moduleSources: ['my-renderer'], version: '2' } }, rules: { 'solid/reactivity': 'error' } }];\n",
+    },
+  ],
+  [
+    'oxlint jsPlugins with moduleSources before a quoted version "2.0"',
+    {
+      '.oxlintrc.json': JSON.stringify({
+        jsPlugins: ['eslint-plugin-solid'],
+        settings: { solid: { moduleSources: ['my-renderer'], version: '2.0' } },
+        rules: { 'solid/reactivity': 'error' },
+      }),
+    },
+  ],
   ['no lint config at all', {}],
 ]) {
   const result = lintRun(files);
@@ -470,6 +509,22 @@ for (const [label, files] of [
     'oxlint jsPlugins without settings',
     { '.oxlintrc.json': JSON.stringify({ jsPlugins: ['eslint-plugin-solid'], rules: { 'solid/reactivity': 'error' } }) },
   ],
+  // A v2 preset or version setting merely mentioned in a comment is not
+  // wiring: the lint-config check runs over comment-stripped text.
+  [
+    'recommended preset with a TODO comment naming configs.v2',
+    {
+      'eslint.config.mjs':
+        "import solid from 'eslint-plugin-solid/configs/recommended';\n// TODO: move to solid.configs.v2\nexport default [solid];\n",
+    },
+  ],
+  [
+    'individual rules with the version setting only in a comment',
+    {
+      'eslint.config.mjs':
+        "import solid from 'eslint-plugin-solid';\n/* settings: { solid: { version: 2 } } */\nexport default [{ plugins: { solid }, rules: { 'solid/reactivity': 'error' } }];\n",
+    },
+  ],
 ]) {
   const result = lintRun(files);
   if (result.status === 0 || !result.stderr.includes('[eslint-plugin-solid]')) {
@@ -482,4 +537,4 @@ if (!oldLint.stderr.includes('Install eslint-plugin-solid@~0.20.1') || !oldLint.
   fail('expected the eslint-plugin-solid-version finding to name ~0.20.1 and configs/v2', oldLint);
 }
 
-console.log(`doctor fixtures — OK (clean passed; bad reported ${expected.join(', ')}; freshly synced guidance not flagged stale; stale version still caught; router 1.0.0 install and last prerelease caught, the stable passed; TanStack Router 1.x / TanStack Query 5.x / Testing Library 0.x declared or installed caught, rc/next lines passed; Meta 0.x and the 1.x prerelease caught, the 2.0.0 stable passed; Solid 2 prereleases, 2.0.0, 2.0.1 and 2.0.4 (the previous baseline) older than the baseline (web/signals/diagnostics, vite-plugin) caught, the 2.0.6 stable passed; eslint-plugin-solid below 0.20.1 caught, ~0.20.1 passed, v2/v2-strict/settings-2 lint configs passed and recommended/typescript/oxlint-without-settings caught; undeclared JSX compilers below the baseline caught, at/above it or on another major passed; bare-major 1.x ranges caught)`);
+console.log(`doctor fixtures — OK (clean passed; bad reported ${expected.join(', ')}; freshly synced guidance not flagged stale; stale version still caught; router 1.0.0 install and last prerelease caught, the stable passed; TanStack Router 1.x / TanStack Query 5.x / Testing Library 0.x declared or installed caught, rc/next lines passed; Meta 0.x and the 1.x prerelease caught, the 2.0.0 stable passed; Solid 2 prereleases, 2.0.0, 2.0.1 and 2.0.4 (the previous baseline) older than the baseline (web/signals/diagnostics, vite-plugin) caught, the 2.0.6 stable passed; eslint-plugin-solid below 0.20.1 caught, ~0.20.1 and ^0.20.1 passed, v2/v2-strict/settings-2 (incl. moduleSources-before-version and quoted "2"/"2.0", ESLint and Oxlint shapes) lint configs passed and recommended/typescript/oxlint-without-settings and v2-only-in-a-comment caught; undeclared JSX compilers below the baseline caught, at/above it or on another major passed, and an undeclared old eslint-plugin-solid caught with the ~0.20.1/configs-v2 remedy; bare-major 1.x ranges caught)`);

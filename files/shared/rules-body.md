@@ -549,8 +549,10 @@ Claude Code) for full patterns, decision tables, and official documentation URLs
 `settings: { solid: { version: 2 } }` and enables the Solid 2 rules
 (`solid/removed-api`, `solid/no-single-arg-create-effect`,
 `solid/no-store-mutation-outside-setter`, `solid/no-write-in-pure-computation`, the
-server-function rules). <!-- upstream:eslint-plugin-solid-v2 --> Pin it with a tilde
-(`"eslint-plugin-solid": "~0.20.1"`; pre-1.0, minor releases may change rules/configs).
+server-function rules). <!-- upstream:eslint-plugin-solid-v2 --> Pin the minor
+(`"eslint-plugin-solid": "~0.20.1"`; pre-1.0, minor releases may change rules/configs —
+`^0.20.1` is the same range and equally fine; `doctor` floors the version, it does
+not cap the range).
 The `recommended` / `typescript` configs carry no version setting and still analyze
 Solid 1.x — on Solid 2 code they misread two-phase `createEffect`, writable
 derivations (`createSignal(fn)`), and draft setters, so never wire those here;
@@ -580,7 +582,7 @@ to fix, not a reason to disable another layer.
 | `solid/style-prop` | enabled | rule 5 + `solid2-kit check` |
 | `solid/imports` | enabled (version-aware paths) | banned-API table + `solid2-kit check` |
 | `solid/event-handlers` | enabled (version-aware) | rule 6 |
-| `solid/jsx-no-undef`, `jsx-no-duplicate-props` | enabled | project typecheck |
+| `solid/jsx-no-undef`, `solid/jsx-no-duplicate-props` | enabled | project typecheck |
 | `solid/prefer-classlist` | off — `classList` removed (a compile error since 2.0.0-rc.17) | `solid2-kit check` bans `classList` |
 | `solid/no-unknown-namespaces` | enabled (version-aware) — `on:`/`use:`/`attr:` removed in 2.0 (`prop:` remains); compile errors on native elements since 2.0.0-rc.17 <!-- upstream:removed-attribute-compile-error --> | banned-API table + `solid2-kit check` |
 | `solid/no-proxy-apis` | off — Solid 2 requires Proxy | not carried |
