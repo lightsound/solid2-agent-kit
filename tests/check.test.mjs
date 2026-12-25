@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { stripComments } from '../bin/check.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const kit = join(root, 'bin/solid2-kit.mjs');
@@ -262,6 +263,37 @@ const unfiltered = git('diff', '--name-only', '-z', 'main').split('\0').filter(B
 const unfilteredRun = runPaths(repo, ...unfiltered);
 if (unfilteredRun.status !== 2 || !unfilteredRun.stderr.includes('--diff-filter=d')) {
   fail('expected a changed-file list with deleted files to exit 2 and point at --diff-filter=d', unfilteredRun);
+}
+
+// stripComments blanks exactly the comments. In each case the text between «
+// and » is a comment that must become spaces; everything else is unchanged.
+for (const [label, marked] of [
+  ['a regex with /* in a class', 'const re = /[/*]/; «// note»\nuseState();'],
+  ['a regex with escaped slashes and quotes', "const re = /\\/\\/'\"`/g; «// note»"],
+  ['a regex after return and an if condition', "return /'/; if (a) /\"/.test(b); «// note»"],
+  ['a regex after a block', "function f() {}\n/'/.test(s); «// note»"],
+  ['division', 'const x = a / 2 + (b) / c[0] / d! / e++ / f; «/* note */»'],
+  ['division after an object literal', 'const x = { a: 1 } / 2; «// note»'],
+  ['an apostrophe in JSX text', "const a = <p>Don't</p>; «// note»"],
+  ['slashes and quotes in JSX text', 'const a = <p>// text /* " ` </p>; «// note»'],
+  ['comments in JSX tags and containers', "const a = <><A b='//' «/* c */» d={1 «// e»\n}>{«/* f */»}</A></>;"],
+  ['nested JSX in expressions', "const a = <ul>{x.map((y) => <li key={y}>it's {y}</li>)}</ul>; «// note»"],
+  ['a template with a nested comment', "const t = `// ${a «/* ` */» + `'`} /*`; «// note»"],
+  ['comparisons', 'if (a < b && c > d) e(); «// note»'],
+  ['generic arrows and calls', "const id = <T,>(x: T) => x; useX<string>('//'); «// note»\nconst y = <p>a</p>;"],
+  ['a type assertion', "const v = <string>w; const s = '//'; «// note»"],
+  ['a regex ending in an escaped backslash', 'const re = /\\\\/; «// note»'],
+  ['a > in JSX text', 'const a = <p>a > b</p>; «// note»'],
+  ['a self-closing tag', 'const a = <img alt="don\'t" />; «// note»'],
+  ['type arguments on a tag', 'const a = <Select<Option> x="//" />; «// note»\nconst b = <Foo<`a>b`> />; «// note»'],
+  ['line numbers across a block comment', 'a; «/* one»\n«two */» b;'],
+]) {
+  const source = marked.replace(/[«»]/g, '');
+  const wanted = marked.replace(/«([^»]*)»/g, (_, text) => ' '.repeat(text.length));
+  const actual = stripComments(source);
+  if (actual !== wanted) {
+    fail(`stripComments mishandled ${label}`, { stdout: JSON.stringify(actual), stderr: JSON.stringify(wanted) });
+  }
 }
 
 // The usage text: no command or --help prints it and exits 0; an unknown command
