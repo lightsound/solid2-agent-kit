@@ -25,10 +25,12 @@ export { WATCHED };
 // Tools the probes drive, not packages under watch. TypeScript stays on 6.x:
 // 7.x ships the native compiler without the JS API the type probes use.
 export const TOOLING = {
-  vite: '^8.0.0',
+  vite: '^8.4.0',
   typescript: '6.0.3',
+  // Drives @solidjs/babel-plugin (its peer) for the lowerShow probe.
+  '@babel/core': '^7.29.0',
   // A DOM for probes that render through @solidjs/web's client build.
-  'happy-dom': '^20.0.0',
+  'happy-dom': '^21.0.4',
 };
 
 const MARKER = /<!--\s*upstream:([a-z0-9]+(?:-[a-z0-9]+)*)(?:\s+(https:\/\/\S+))?\s*-->/g;

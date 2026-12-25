@@ -4,20 +4,22 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { BASELINE, compareVersions } from './baseline.mjs';
+import { stripComments } from './check.mjs';
 import { VERSION, flagValue } from './context.mjs';
 
 // Project-config gate: `check` covers TSX sources, `doctor` covers the wiring
 // around them — dependencies, tsconfig, and root config files — where agents
 // also reach for React / Solid 1.x tooling (vite-plugin-solid,
-// eslint-plugin-solid, jsxImportSource: "solid-js", ...).
+// jsxImportSource: "solid-js", ...). eslint-plugin-solid is no longer banned:
+// 0.20.1 supports Solid 2.0, so it is floored through BASELINE like the other
+// watched packages, and its config wiring is checked for Solid 2 semantics
+// (the v2 / v2-strict preset or settings.solid.version: 2) below.
 
 export const BANNED_DEPS = {
   react: 'React does not belong in a Solid 2.0 project.',
   'react-dom': 'React does not belong in a Solid 2.0 project.',
   next: 'Next.js does not belong in a Solid 2.0 project.',
   'vite-plugin-solid': 'Solid 1.x Vite plugin. Use @solidjs/vite-plugin.',
-  'eslint-plugin-solid':
-    'Built for Solid 1.x; its analyzer misreads Solid 2 idioms (two-phase createEffect, writable derivations, draft setters). Remove it — solid2-kit check carries the still-valid intents.',
   '@solidjs/start': 'SolidStart 1.x. Solid 2 start mode lives in @solidjs/vite-plugin (start: true).',
   'solid-start': 'SolidStart 0.x. Solid 2 start mode lives in @solidjs/vite-plugin (start: true).',
   'solid-app-router': 'Pre-1.0 router. Use @solidjs/router 2 (createRouter({ routes })).',
@@ -89,7 +91,12 @@ function versionProblem(name, version, declared) {
   const lowest = version.match(LOWER_BOUND)?.[1];
   if (baseline && lowest && compareVersions(lowest, baseline) < 0) {
     const older = declared ? 'allows releases older than' : 'older than';
-    return `${older} ${baseline}, the release this kit's guidance is verified against (npm dist-tags lag on parts of the Solid 2 line, so a bare install can resolve an older one). Install ${name}@^${baseline}.`;
+    if (name === 'eslint-plugin-solid') {
+      return `${older} ${baseline}, the release this kit verifies for Solid 2.0 (the v2 / v2-strict configs, settings.solid.version: 2); the Solid 1.x-era analyzer misreads Solid 2 idioms (two-phase createEffect, writable derivations, draft setters). Install eslint-plugin-solid@~${baseline} (pre-1.0: pin the minor) and wire configs/v2.`;
+    }
+    // A 0.x baseline pins with ~ (minor releases may break pre-1.0).
+    const range = baseline.startsWith('0.') ? `~${baseline}` : `^${baseline}`;
+    return `${older} ${baseline}, the release this kit's guidance is verified against (npm dist-tags lag on parts of the Solid 2 line, so a bare install can resolve an older one). Install ${name}@${range}.`;
   }
   return null;
 }
@@ -104,6 +111,9 @@ function transitiveProblem(name, installed) {
     return null;
   }
   if (compareVersions(installed, baseline) >= 0) return null;
+  if (name === 'eslint-plugin-solid') {
+    return `older than ${baseline}, the release this kit verifies for Solid 2.0 (the v2 / v2-strict configs, settings.solid.version: 2); the Solid 1.x-era analyzer misreads Solid 2 idioms. It is not in package.json, so a dependency installed it and the lockfile holds the old version: declare eslint-plugin-solid@~${baseline} directly (pre-1.0: pin the minor) or update the dependency that pulls it in, and wire configs/v2.`;
+  }
   return `older than ${baseline}, the release this kit's guidance is verified against. It is not in package.json, so a dependency installed it and the lockfile holds the old version: update it (\`npm update ${name}\`, \`pnpm update ${name}\`, or reinstall without the lockfile entry).`;
 }
 
@@ -114,6 +124,22 @@ function installedVersion(target, name) {
     return undefined;
   }
 }
+
+// A lint config counts as Solid 2 wiring when it takes the v2 / v2-strict
+// preset (subpath import or configs.v2 / configs["v2-strict"]) or sets
+// settings.solid.version to 2 for individually enabled rules — the shape
+// Oxlint's JS plugins use, where there is no preset to import. The plugin
+// reads the major from a number (2) or a string ("2", "2.0"), and the solid
+// settings object may carry other keys first (moduleSources), so the
+// version key need not come first — but it must sit inside that object, not
+// in a sibling one. The recommended/typescript presets carry no version
+// setting and stay Solid 1.x semantics even on a current plugin release.
+// This is a heuristic regex over comment-stripped config text (see below):
+// a string literal merely mentioning configs.v2, or a `solid: { version: 2 }`
+// object that is not lint settings, can still pass it — the gate catches
+// the common 1.x wiring, it does not evaluate the config.
+const SOLID2_LINT_CONFIG =
+  /eslint-plugin-solid\/configs\/v2(?:-strict)?(?=['"/\s\]]|$)|configs\s*(?:\.\s*v2\b|\[\s*['"]v2(?:-strict)?['"]\s*\])|['"]?solid['"]?\s*:\s*\{(?:[^{}]|\{[^{}]*\})*?['"]?version['"]?\s*:\s*(?:2(?:\.0+)?(?![\w.])|['"]2(?:\.\d+)*['"])/;
 
 const CONFIG_SOURCE = /\.(?:m|c)?[jt]s$/;
 
@@ -182,10 +208,17 @@ export function doctorFindings(target) {
       }
     }
 
-    if (/^(?:\.eslintrc|eslint\.config\.)/.test(entry.name)) {
-      const content = readFileSync(path, 'utf8');
-      if (content.includes('eslint-plugin-solid')) {
-        report('eslint-plugin-solid', `${entry.name} wires eslint-plugin-solid (Solid 1.x analyzer; false-positives on Solid 2 idioms). Remove it.`);
+    if (/^(?:\.eslintrc|eslint\.config\.|\.oxlintrc(?:\.jsonc?)?$|oxlint\.config\.)/.test(entry.name)) {
+      // Comment-stripped (check.mjs's scanner, strings preserved so the
+      // subpath import still matches): a v2 preset merely mentioned in a
+      // comment ("// TODO: move to configs.v2") is not wiring, and a plugin
+      // named only in a comment is not wired at all.
+      const content = stripComments(readFileSync(path, 'utf8'));
+      if (content.includes('eslint-plugin-solid') && !SOLID2_LINT_CONFIG.test(content)) {
+        report(
+          'eslint-plugin-solid',
+          `${entry.name} wires eslint-plugin-solid without Solid 2 semantics (no v2/v2-strict config, no settings.solid.version: 2) — the recommended/typescript configs analyze Solid 1.x and misread Solid 2 idioms. Use eslint-plugin-solid/configs/v2 (or v2-strict), or set settings: { solid: { version: 2 } } with individual rules (the Oxlint JS-plugin shape).`,
+        );
       }
     }
   }

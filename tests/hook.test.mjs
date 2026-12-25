@@ -193,6 +193,17 @@ if (bannedDep.status !== 2 || !bannedDep.stderr.includes('react')) {
   fail('expected the guard to deny installing react', bannedDep);
 }
 
+// eslint-plugin-solid supports Solid 2.0 since the 0.20 line (v2 configs):
+// installing it is allowed; doctor floors the version and checks the wiring.
+for (const command of ['npm install -D eslint-plugin-solid@~0.20.1', 'bun add -d eslint-plugin-solid']) {
+  const result = runHook('claude', {
+    hook_event_name: 'PreToolUse',
+    tool_name: 'Bash',
+    tool_input: { command },
+  });
+  if (result.status !== 0) fail(`expected the guard to allow installing eslint-plugin-solid: ${command}`, result);
+}
+
 const lookalikeDep = runHook('claude', {
   hook_event_name: 'PreToolUse',
   tool_name: 'Bash',
