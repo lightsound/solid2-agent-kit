@@ -264,8 +264,9 @@ if (unfilteredRun.status !== 2 || !unfilteredRun.stderr.includes('--diff-filter=
   fail('expected a changed-file list with deleted files to exit 2 and point at --diff-filter=d', unfilteredRun);
 }
 
-// The usage text: no command prints it and exits 0; an unknown command prints
-// the same text and exits 2. The version comes from package.json, not the CLI.
+// The usage text: no command or --help prints it and exits 0; an unknown command
+// prints the same text and exits 2. --version prints only the version, which
+// comes from package.json, not the CLI.
 const pkgVersion = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
 const runKit = (...kitArgs) => spawnSync(process.execPath, [kit, ...kitArgs], { encoding: 'utf8' });
 const usage = runKit();
@@ -280,7 +281,18 @@ const unknown = runKit('nope');
 if (unknown.status !== 2 || unknown.stdout !== usage.stdout) {
   fail('expected an unknown command to exit 2 and print the same usage text', unknown);
 }
+const help = runKit('--help');
+if (help.status !== 0 || help.stdout !== usage.stdout) {
+  fail('expected `solid2-kit --help` to exit 0 and print the same usage text', help);
+}
+const version = runKit('--version');
+if (version.status !== 0 || version.stdout !== `${pkgVersion}\n`) {
+  fail(`expected \`solid2-kit --version\` to exit 0 and print only "${pkgVersion}"`, version);
+}
+for (const flag of ['--help', '--version']) {
+  if (!listed.includes(flag)) fail(`expected the usage text to list \`solid2-kit ${flag}\``, usage);
+}
 
 console.log(
-  `check fixtures — OK (clean passed; violations reported ${expected.join(', ')}; TanStack Router names exempt only when imported; Solid 1.x effect/memo signatures, projection destructuring, and valueless directives caught while Solid Meta key and prop: pass; file mode gated a single file; directory arguments walked; 0-file walks and every missing path fail; docs-only file lists pass; --diff-filter=d pipeline gates survivors; usage text exits 0 with no command and 2 on an unknown one)`,
+  `check fixtures — OK (clean passed; violations reported ${expected.join(', ')}; TanStack Router names exempt only when imported; Solid 1.x effect/memo signatures, projection destructuring, and valueless directives caught while Solid Meta key and prop: pass; file mode gated a single file; directory arguments walked; 0-file walks and every missing path fail; docs-only file lists pass; --diff-filter=d pipeline gates survivors; usage text exits 0 with no command or --help and 2 on an unknown one; --version prints the package version)`,
 );

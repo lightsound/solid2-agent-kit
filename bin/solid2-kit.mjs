@@ -7,6 +7,8 @@
 //   solid2-kit check [--dir <srcdir>] [--target <dir>] [paths...]
 //   solid2-kit doctor [--target <dir>]
 //   solid2-kit hook (claude|cursor)          (stdin: agent hook JSON payload)
+//   solid2-kit --help                        (usage text)
+//   solid2-kit --version                     (version from package.json)
 //
 // `init`/`sync` are idempotent: kit-owned files are overwritten, managed
 // blocks in AGENTS.md / CLAUDE.md are replaced in place, and hook entries in
@@ -32,6 +34,10 @@ switch (command) {
   case 'hook':
     hook(args[1]);
     break;
+  case '--version':
+    console.log(VERSION);
+    break;
+  case '--help':
   default:
     console.log(
       [
@@ -43,7 +49,9 @@ switch (command) {
         '  solid2-kit check [--dir <srcdir>] [--target <dir>] [paths...]         mechanical React/Solid 1.x pattern gate (default dir: src)',
         '  solid2-kit doctor [--target <dir>]                                    project-wiring gate: deps, tsconfig, root configs',
         '  solid2-kit hook (claude|cursor)                                       edit-time gate for agent hooks (stdin: hook JSON payload)',
+        '  solid2-kit --help                                                     print this usage text',
+        '  solid2-kit --version                                                  print the version',
       ].join('\n'),
     );
-    process.exit(command ? 2 : 0);
+    process.exit(command && command !== '--help' ? 2 : 0);
 }
