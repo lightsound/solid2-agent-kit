@@ -8,55 +8,272 @@ import { CHECKS, importedNames } from './scanners.mjs';
 
 export const SOURCE_FILE = /(?<!\.d)\.(?:tsx?|jsx)$/;
 
-// Blank comment interiors (preserving newlines and offsets) so banned tokens
-// mentioned in comments ("migrated off createResource") do not trip the gate.
-// String and template contents are preserved — some checks match string
-// literals ("use client"). This is a heuristic scanner, not a JS lexer: a
-// regex literal containing escaped slashes or `//` in JSX text can blank the
-// remainder of that one line (false negatives only, never false positives).
+// Words after which an expression starts, so `/` opens a regex and `<` a JSX tag.
+const EXPRESSION_KEYWORDS = new Set(
+  'return typeof instanceof in of new delete void throw case do else yield await default extends'.split(' '),
+);
+const WORD_CHAR = /[\w$]|[^\x00-\x7F\s]/;
+const TAG_CHAR = /[\w$.:-]|[^\x00-\x7F\s]/;
+
+// Blank comments (preserving newlines and offsets) so banned tokens mentioned
+// in comments ("migrated off createResource") do not trip the gate. String,
+// template, regex, and JSX text contents are preserved — some checks match
+// string literals ("use client"). This is a small lexer, not a parser: whether
+// `/` opens a regex or `<` a JSX element is decided from the preceding token,
+// and a `<` that does not complete as an element (a TypeScript generic or type
+// assertion) is read as an operator.
 export function stripComments(content) {
-  let out = '';
-  let state = 'code';
-  for (let i = 0; i < content.length; i += 1) {
-    const ch = content[i];
-    const next = content[i + 1];
-    if (state === 'code') {
-      if (ch === '/' && (next === '/' || next === '*')) {
-        state = next === '/' ? 'line' : 'block';
-        out += '  ';
+  const comments = []; // [start, end) ranges to blank
+  const notJsx = new Set(); // `<` offsets already known not to open an element
+
+  // Each reader takes a start offset and returns the offset just past what it
+  // read; -1 means it never closed.
+
+  // Returns `i` itself when no comment starts there.
+  function comment(i) {
+    if (content[i] !== '/' || (content[i + 1] !== '/' && content[i + 1] !== '*')) return i;
+    const line = content[i + 1] === '/';
+    const found = content.indexOf(line ? '\n' : '*/', i + 2);
+    const end = found === -1 ? content.length : found + (line ? 0 : 2);
+    comments.push([i, end]);
+    return end;
+  }
+
+  function trivia(i) {
+    for (;;) {
+      if (/\s/.test(content[i] ?? '')) {
         i += 1;
       } else {
-        if (ch === "'") state = 'single';
-        else if (ch === '"') state = 'double';
-        else if (ch === '`') state = 'template';
-        out += ch;
-      }
-    } else if (state === 'line') {
-      if (ch === '\n') state = 'code';
-      out += ch === '\n' ? ch : ' ';
-    } else if (state === 'block') {
-      if (ch === '*' && next === '/') {
-        state = 'code';
-        out += '  ';
-        i += 1;
-      } else {
-        out += ch === '\n' ? ch : ' ';
-      }
-    } else {
-      out += ch;
-      if (ch === '\\') {
-        out += next ?? '';
-        i += 1;
-      } else if (
-        (state === 'single' && ch === "'") ||
-        (state === 'double' && ch === '"') ||
-        (state === 'template' && ch === '`')
-      ) {
-        state = 'code';
+        const end = comment(i);
+        if (end === i) return i;
+        i = end;
       }
     }
   }
-  return out;
+
+  // A quoted string cannot span lines, so a stray quote stops at the newline.
+  function quoted(i) {
+    const quote = content[i];
+    for (i += 1; i < content.length && content[i] !== '\n'; i += 1) {
+      if (content[i] === '\\') i += 1;
+      else if (content[i] === quote) return i + 1;
+    }
+    return i;
+  }
+
+  function template(i) {
+    for (i += 1; i < content.length; i += 1) {
+      if (content[i] === '\\') i += 1;
+      else if (content[i] === '`') return i + 1;
+      else if (content[i] === '$' && content[i + 1] === '{') {
+        const end = code(i + 2, true);
+        if (end === -1) return -1;
+        i = end - 1;
+      }
+    }
+    return -1;
+  }
+
+  function regex(i) {
+    let inClass = false;
+    for (i += 1; i < content.length && content[i] !== '\n'; i += 1) {
+      const ch = content[i];
+      if (ch === '\\') i += 1;
+      else if (ch === '[') inClass = true;
+      else if (ch === ']') inClass = false;
+      else if (ch === '/' && !inClass) {
+        do i += 1;
+        while (/[a-z]/.test(content[i] ?? ''));
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function tagName(i) {
+    while (TAG_CHAR.test(content[i] ?? '')) i += 1;
+    return i;
+  }
+
+  // Explicit type arguments on a tag: `<Select<Option> …>`.
+  function typeArguments(i) {
+    let depth = 0;
+    while (i < content.length) {
+      const ch = content[i];
+      const afterComment = comment(i);
+      if (afterComment !== i) {
+        i = afterComment;
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        i = quoted(i);
+        continue;
+      }
+      if (ch === '`') {
+        i = template(i);
+        if (i === -1) return -1;
+        continue;
+      }
+      if (ch === '<') depth += 1;
+      else if (ch === '>' && content[i - 1] !== '=') depth -= 1;
+      i += 1;
+      if (depth === 0) return i;
+    }
+    return -1;
+  }
+
+  function element(start) {
+    if (notJsx.has(start)) return -1;
+    const mark = comments.length;
+    const end = elementBody(start);
+    if (end === -1) {
+      notJsx.add(start);
+      comments.length = mark;
+    }
+    return end;
+  }
+
+  function elementBody(start) {
+    let i = tagName(start + 1);
+    const name = content.slice(start + 1, i);
+    if (content[i] === '<') i = typeArguments(i);
+    if (i === -1) return -1;
+
+    // Attributes, up to `>` or `/>`. A fragment (`<>`) has none.
+    for (;;) {
+      i = trivia(i);
+      if (content[i] === '>') break;
+      if (content[i] === '/' && content[i + 1] === '>') return i + 2;
+      if (content[i] === '{') {
+        i = code(i + 1, true);
+      } else {
+        const end = tagName(i);
+        if (end === i || name === '') return -1;
+        i = trivia(end);
+        if (content[i] !== '=') continue;
+        i = trivia(i + 1);
+        if (content[i] === '{') i = code(i + 1, true);
+        else if (content[i] === '<') i = element(i);
+        else if (content[i] === '"' || content[i] === "'") {
+          // Attribute strings have no escapes and may span lines.
+          const close = content.indexOf(content[i], i + 1);
+          i = close === -1 ? -1 : close + 1;
+        } else return -1;
+      }
+      if (i === -1) return -1;
+    }
+
+    // Children: text is opaque; only `{…}` and tags are syntax.
+    i += 1;
+    while (i < content.length) {
+      const ch = content[i];
+      // A bare `}` is not legal JSX text, so this is not an element. A bare `>`
+      // is not either, but is tolerated so comments after it are still found.
+      if (ch === '}') return -1;
+      if (ch === '{') i = code(i + 1, true);
+      else if (ch === '<') {
+        const slash = trivia(i + 1);
+        if (content[slash] !== '/') i = element(i);
+        else {
+          const nameStart = trivia(slash + 1);
+          const nameEnd = tagName(nameStart);
+          const close = trivia(nameEnd);
+          const matches = content.slice(nameStart, nameEnd) === name && content[close] === '>';
+          return matches ? close + 1 : -1;
+        }
+      } else i += 1;
+      if (i === -1) return -1;
+    }
+    return -1;
+  }
+
+  // Ordinary code. When `nested` (inside `${…}` or a JSX `{…}`), returns just
+  // past the unmatched `}`.
+  function code(i, nested) {
+    let prev = nested ? '(' : ''; // last significant token
+    let expression = true; // may an expression start here?
+    const parens = []; // true for `if (…)` and friends: a statement follows
+    const braces = []; // true for object literals: a value ends at their `}`
+    while (i < content.length) {
+      const ch = content[i];
+      const next = content[i + 1];
+      const afterComment = comment(i);
+      if (afterComment !== i) {
+        i = afterComment;
+        continue;
+      }
+      if (/\s/.test(ch)) {
+        i += 1;
+        continue;
+      }
+      if (WORD_CHAR.test(ch)) {
+        const start = i;
+        const number = /\d/.test(ch);
+        while (WORD_CHAR.test(content[i] ?? '') || (number && content[i] === '.')) i += 1;
+        const word = prev === '.' || prev === '#' ? '' : content.slice(start, i);
+        expression = EXPRESSION_KEYWORDS.has(word);
+        if (!(word === 'await' && prev === 'for')) prev = word || 'value';
+        continue;
+      }
+      let token = ch;
+      let end = i + 1;
+      // Where a regex literal or JSX element starting here ends, else -1.
+      let literal = -1;
+      if (expression && ch === '/') literal = regex(i);
+      else if (expression && ch === '<' && (next === '>' || WORD_CHAR.test(next ?? ''))) literal = element(i);
+      if (literal !== -1) {
+        end = literal;
+        expression = false;
+      } else if (ch === '"' || ch === "'") {
+        end = quoted(i);
+        expression = false;
+      } else if (ch === '`') {
+        end = template(i);
+        if (end === -1) end = content.length;
+        expression = false;
+      } else if (ch === '(') {
+        parens.push(['if', 'while', 'for', 'with'].includes(prev));
+        expression = true;
+      } else if (ch === ')') {
+        expression = parens.pop() ?? false;
+      } else if (ch === ']') {
+        expression = false;
+      } else if (ch === '{') {
+        braces.push(expression && !['', ';', '{', '}', '=>', ')', '>', 'do', 'else'].includes(prev));
+        expression = true;
+      } else if (ch === '}') {
+        if (braces.length === 0 && nested) return i + 1;
+        expression = !braces.pop();
+      } else if ((ch === '+' || ch === '-') && next === ch) {
+        end = i + 2; // `++` / `--` leave the position as it was
+      } else if (ch === '!' && next !== '=' && !expression) {
+        // TypeScript non-null assertion: still after a value.
+      } else if (ch === '=' && next === '>') {
+        token = '=>';
+        end = i + 2;
+        expression = true;
+      } else if (ch === '.' && next === '.' && content[i + 2] === '.') {
+        token = '...';
+        end = i + 3;
+        expression = true;
+      } else {
+        expression = true;
+      }
+      prev = token;
+      i = end;
+    }
+    return nested ? -1 : i;
+  }
+
+  code(0, false);
+
+  let out = '';
+  let copied = 0;
+  for (const [start, end] of comments) {
+    out += content.slice(copied, start) + content.slice(start, end).replace(/[^\n]/g, ' ');
+    copied = end;
+  }
+  return out + content.slice(copied);
 }
 
 // Dependencies and dot-directories (.git, build caches, installed agent
